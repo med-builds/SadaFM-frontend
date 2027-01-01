@@ -54,6 +54,7 @@ export class DmFacade {
   readonly conversations = this.store.conversations;
   readonly unreadConversations = this.store.unreadConversations;
   readonly inboxLoading = this.store.inboxLoading;
+  readonly inboxLoaded = this.store.inboxLoaded;
   readonly inboxError = this.store.inboxError;
   readonly unreadError = this.store.unreadError;
   readonly inboxHasMore = this.store.inboxHasMore;

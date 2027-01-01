@@ -73,6 +73,7 @@ export class DmStore {
   // Explicit snapshots retain the last successful result even if no view is mounted
   // when a refresh fails. Reset them synchronously when the private scope changes.
   private readonly inbox = signal<DmPage<DmConversation>>(emptyInbox);
+  private readonly inboxLoadedState = signal(false);
   private readonly unread = signal(0);
   private readonly mutations = createMutationState<string>();
   private readonly reads = createMutationState<string>();
@@ -120,6 +121,8 @@ export class DmStore {
     readError(this.inboxResource.error(), 'Couldn’t load conversations.'),
   );
   readonly inboxLoading = this.inboxResource.isLoading;
+  /** False until the first inbox page lands, so views don't flash an empty state. */
+  readonly inboxLoaded = this.inboxLoadedState.asReadonly();
   readonly inboxHasMore = computed(() => !!this.inbox().nextCursor);
   readonly loadingMoreInbox = computed(() => this.reads.pendingFor('inbox'));
   readonly messagesLoading = this.history.isLoading;
@@ -231,8 +234,10 @@ export class DmStore {
         this.user() &&
         this.inboxResource.status() === 'resolved' &&
         this.inboxResource.hasValue()
-      )
+      ) {
         this.inbox.set(this.inboxResource.value());
+        this.inboxLoadedState.set(true);
+      }
     });
     effect(() => {
       if (
@@ -283,6 +288,7 @@ export class DmStore {
     this.selectedThread.set(null);
     this.selectedTab.set('PRIMARY');
     this.inbox.set(emptyInbox);
+    this.inboxLoadedState.set(false);
     this.unread.set(0);
     this.received.clear();
     clearTimeout(this.inboxRefreshTimer);
@@ -303,6 +309,7 @@ export class DmStore {
     this.reads.clearError();
     this.selectedTab.set(tab);
     this.inbox.set(emptyInbox);
+    this.inboxLoadedState.set(false);
   }
 
   openThread(id: string | null): void {

@@ -64,6 +64,7 @@ import {
   type RoomInvitationStatus,
 } from '../../rooms/data-access/room-availability-feed';
 import { ChatGifPlayback } from '../data-access/chat-gif-playback';
+import { readCachedProfiles, rememberProfiles } from '../data-access/profile-cache';
 import { readRecentGifs, rememberGif } from '../data-access/recent-gifs';
 import {
   createRecipientSearch,
@@ -343,14 +344,18 @@ export class ChatsPage {
     stream: ({ params }) => this.users.getBatch(params.ids),
   });
   protected readonly profilesLoading = computed(() => this.profileBatch.isLoading());
-  protected readonly profiles = computed(
-    () =>
-      new Map(
-        this.profileBatch.hasValue()
-          ? this.profileBatch.value().map((person) => [person.id, person])
-          : [],
-      ),
+  // Last-known summaries render instantly on revisit; the fresh batch replaces
+  // them in the background and is written back to the cache (see constructor).
+  private readonly cachedProfiles = computed(() =>
+    readCachedProfiles(this.document.defaultView, this.profileIds()),
   );
+  protected readonly profiles = computed(() => {
+    const merged = new Map(this.cachedProfiles());
+    if (this.profileBatch.hasValue()) {
+      for (const person of this.profileBatch.value()) merged.set(person.id, person);
+    }
+    return merged;
+  });
   protected readonly rows = computed(() => {
     const term = this.inboxQuery().trim().toLocaleLowerCase();
     const profiles = this.profiles();
@@ -392,6 +397,13 @@ export class ChatsPage {
 
   constructor() {
     this.dm.showInbox(true);
+    effect(() => {
+      // Fresh summaries always win over the cache the moment they arrive
+      // (new name/avatar included); the batch is fetched on every load.
+      if (this.profileBatch.hasValue()) {
+        rememberProfiles(this.document.defaultView, this.profileBatch.value());
+      }
+    });
     effect(() => {
       const view = this.view();
       untracked(() =>

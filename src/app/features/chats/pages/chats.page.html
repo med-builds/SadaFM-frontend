@@ -170,7 +170,7 @@
             </div>
           </div>
         } @empty {
-          @if (!dm.inboxLoading() && !dm.inboxError()) {
+          @if (dm.inboxLoaded() && !dm.inboxLoading() && !dm.inboxError()) {
             <app-empty-state
               [title]="
                 inboxQuery()

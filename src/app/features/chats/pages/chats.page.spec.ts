@@ -54,6 +54,7 @@ function setup(
     conversations: signal<readonly DmConversation[]>(thread ? [thread] : []),
     messages: signal<readonly DmMessage[]>([original]),
     inboxLoading: signal(false),
+    inboxLoaded: signal(true),
     inboxError: signal(undefined),
     inboxHasMore: signal(false),
     loadingMoreInbox: signal(false),
@@ -175,6 +176,7 @@ function setup(
 
 describe('existing Chats components on the F-09 route', () => {
   it('shows skeleton avatar and name while peer profiles load, then the real name', async () => {
+    window.localStorage.removeItem('sadafm:profile-cache:v1');
     const batch = new Subject<readonly { id: string; displayName: string }[]>();
     const { fixture, dm, host } = setup(conversation, () => batch);
     dm.conversations.set([{ ...conversation, lastMessagePreview: 'hhhh' }]);
@@ -196,6 +198,7 @@ describe('existing Chats components on the F-09 route', () => {
   });
 
   it('falls back to Conversation only after profiles finish loading without the peer', async () => {
+    window.localStorage.removeItem('sadafm:profile-cache:v1');
     const { fixture, host } = setup(conversation, () => of([]));
     await fixture.whenStable();
 
@@ -204,6 +207,57 @@ describe('existing Chats components on the F-09 route', () => {
       'Conversation',
     );
     expect(host.querySelector('.thread-title')!.textContent).toContain('Conversation');
+  });
+
+  it('shows cached name and avatar instantly, then fresh batch overwrites both', async () => {
+    const key = 'sadafm:profile-cache:v1';
+    const cached = {
+      id: 'peer',
+      username: 'sanae',
+      displayName: 'Sanae Old',
+      avatarUrl: '/api/v1/users/peer/avatar/1000',
+      countryCode: 'MA',
+      nativeLanguage: 'ar',
+    };
+    window.localStorage.setItem(key, JSON.stringify({ peer: { profile: cached, savedAt: Date.now() } }));
+    const batch = new Subject<readonly { id: string; displayName: string; avatarUrl: string }[]>();
+    try {
+      const { fixture, host } = setup(conversation, () => batch);
+      fixture.detectChanges();
+      await vi.waitFor(() => expect(host.textContent).toContain('Sanae Old'));
+      expect(host.querySelector('.avatar-skeleton')).toBeNull();
+      expect(
+        [...host.querySelectorAll('img')].some((img) => img.src.includes('/avatar/1000')),
+      ).toBe(true);
+
+      batch.next([{ ...cached, displayName: 'Sanae New', avatarUrl: '/api/v1/users/peer/avatar/2000' }]);
+      batch.complete();
+      await vi.waitFor(() => expect(host.textContent).toContain('Sanae New'));
+      expect(host.textContent).not.toContain('Sanae Old');
+      expect(
+        [...host.querySelectorAll('img')].some((img) => img.src.includes('/avatar/2000')),
+      ).toBe(true);
+      const stored = JSON.parse(window.localStorage.getItem(key)!) as {
+        peer: { profile: { displayName: string } };
+      };
+      expect(stored.peer.profile.displayName).toBe('Sanae New');
+    } finally {
+      window.localStorage.removeItem(key);
+    }
+  });
+
+  it('ignores a corrupt profile cache and falls back to skeleton', async () => {
+    const key = 'sadafm:profile-cache:v1';
+    window.localStorage.setItem(key, '{not json');
+    const batch = new Subject<readonly { id: string; displayName: string }[]>();
+    try {
+      const { fixture, host } = setup(conversation, () => batch);
+      fixture.detectChanges();
+      await vi.waitFor(() => expect(host.querySelector('.avatar-skeleton')).not.toBeNull());
+      expect(host.textContent).not.toContain('Conversation');
+    } finally {
+      window.localStorage.removeItem(key);
+    }
   });
 
   it('reveals both inbox rails without activating them, then pins and archives on explicit taps', async () => {
