@@ -43,6 +43,7 @@
       <div class="rows">
         @for (row of rows(); track row.id) {
           @let profile = profiles().get(row.peerId);
+          @let profileLoading = !profile && profilesLoading();
           @let name =
             profile?.displayName ?? (row.incomingRequest ? 'Message request' : 'Conversation');
           @let side = inboxSwipe()?.id === row.id ? inboxSwipe()?.side : null;
@@ -105,16 +106,35 @@
                 [queryParams]="{ view: view() === 'all' ? null : view() }"
                 [attr.aria-current]="id() === row.id ? 'page' : null"
               >
-                <app-user-avatar
-                  class="avatar"
-                  aria-hidden="true"
-                  loading="lazy"
-                  [src]="profile?.avatarUrl"
-                  [name]="name"
-                />
+                @if (profileLoading) {
+                  <app-skeleton-loader
+                    class="avatar-skeleton"
+                    variant="circle"
+                    width="44px"
+                    height="44px"
+                  />
+                } @else {
+                  <app-user-avatar
+                    class="avatar"
+                    aria-hidden="true"
+                    loading="lazy"
+                    [src]="profile?.avatarUrl"
+                    [name]="name"
+                  />
+                }
                 <span class="summary">
                   <span class="inbox-row-line">
-                    <strong>{{ name }}</strong>
+                    @if (profileLoading) {
+                      <app-skeleton-loader
+                        class="name-skeleton"
+                        variant="text"
+                        width="112px"
+                        height="16px"
+                      />
+                      <span class="sr-only">Loading chat</span>
+                    } @else {
+                      <strong>{{ name }}</strong>
+                    }
                     @if (pinned) {
                       <mat-icon class="inbox-pin-icon" aria-label="Pinned chat">push_pin</mat-icon>
                     }
@@ -141,7 +161,9 @@
                 class="inbox-row-menu"
                 [matMenuTriggerFor]="inboxMenu"
                 [matMenuTriggerData]="{ row }"
-                [attr.aria-label]="'Conversation actions for ' + name"
+                [attr.aria-label]="
+                  profileLoading ? 'Conversation actions' : 'Conversation actions for ' + name
+                "
               >
                 <mat-icon aria-hidden="true">more_horiz</mat-icon>
               </button>
@@ -196,6 +218,7 @@
     @if (id(); as conversationId) {
       @let thread = dm.activeConversation();
       @let profile = thread ? profiles().get(thread.peerId) : null;
+      @let profileLoading = !!thread && !profile && profilesLoading();
       <header class="thread-header">
         <a
           mat-icon-button
@@ -205,16 +228,36 @@
           aria-label="Back to chats"
           ><mat-icon class="back-icon">arrow_back</mat-icon></a
         >
-        <app-user-avatar
-          class="thread-avatar"
-          aria-hidden="true"
-          [src]="profile?.avatarUrl"
-          [name]="profile?.displayName ?? 'Conversation'"
-        />
+        @if (profileLoading) {
+          <app-skeleton-loader
+            class="thread-avatar-skeleton"
+            variant="circle"
+            width="38px"
+            height="38px"
+          />
+        } @else {
+          <app-user-avatar
+            class="thread-avatar"
+            aria-hidden="true"
+            [src]="profile?.avatarUrl"
+            [name]="profile?.displayName ?? 'Conversation'"
+          />
+        }
         <h2 class="thread-title">
-          {{
-            profile?.displayName ?? (thread?.incomingRequest ? 'Message request' : 'Conversation')
-          }}
+          @if (profileLoading) {
+            <app-skeleton-loader
+              class="name-skeleton"
+              variant="text"
+              width="120px"
+              height="18px"
+            />
+            <span class="sr-only">Loading conversation</span>
+          } @else {
+            {{
+              profile?.displayName ??
+                (thread?.incomingRequest ? 'Message request' : 'Conversation')
+            }}
+          }
         </h2>
         @if (thread) {
           @if (thread.state === 'ACTIVE' && app.activeRoomId(); as roomId) {

@@ -5,7 +5,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { of, Subject, type Observable } from 'rxjs';
 import { vi } from 'vitest';
 import { UsersApi } from '../../../core/auth/users-api';
 import { IdentityStore } from '../../../core/auth/identity';
@@ -42,7 +42,11 @@ const original = {
   createdAt: '2026-01-01T00:00:00Z',
 } satisfies DmMessage;
 
-function setup(thread: DmConversation | null = conversation) {
+function setup(
+  thread: DmConversation | null = conversation,
+  batch: () => Observable<readonly { id: string; displayName: string }[]> = () =>
+    of([{ id: 'peer', displayName: 'Sam' }]),
+) {
   const dm = {
     activeConversation: signal<DmConversation | null>(thread),
     activeConversationId: signal('thread'),
@@ -102,7 +106,7 @@ function setup(thread: DmConversation | null = conversation) {
   const paramMap = convertToParamMap({ conversationId: 'thread' });
   const queryParamMap = convertToParamMap({});
   const users = {
-    getBatch: vi.fn(() => of([{ id: 'peer', displayName: 'Sam' }])),
+    getBatch: vi.fn(batch),
     connectionsResource: () => ({
       status: () => 'idle',
       hasValue: () => false,
@@ -170,6 +174,38 @@ function setup(thread: DmConversation | null = conversation) {
 }
 
 describe('existing Chats components on the F-09 route', () => {
+  it('shows skeleton avatar and name while peer profiles load, then the real name', async () => {
+    const batch = new Subject<readonly { id: string; displayName: string }[]>();
+    const { fixture, dm, host } = setup(conversation, () => batch);
+    dm.conversations.set([{ ...conversation, lastMessagePreview: 'hhhh' }]);
+    fixture.detectChanges();
+    await vi.waitFor(() => expect(host.querySelector('.avatar-skeleton')).not.toBeNull());
+
+    const row = host.querySelector('[data-conversation-id="thread"]')!;
+    expect(row.querySelector('.name-skeleton')).not.toBeNull();
+    expect(row.textContent).not.toContain('Conversation');
+    expect(row.textContent).toContain('hhhh');
+    expect(host.querySelector('.thread-avatar-skeleton')).not.toBeNull();
+    expect(host.querySelector('.thread-title')!.textContent).not.toContain('Conversation');
+
+    batch.next([{ id: 'peer', displayName: 'Sanae' }]);
+    batch.complete();
+    await vi.waitFor(() => expect(host.textContent).toContain('Sanae'));
+    expect(host.querySelector('.avatar-skeleton')).toBeNull();
+    expect(host.querySelector('.thread-avatar-skeleton')).toBeNull();
+  });
+
+  it('falls back to Conversation only after profiles finish loading without the peer', async () => {
+    const { fixture, host } = setup(conversation, () => of([]));
+    await fixture.whenStable();
+
+    expect(host.querySelector('.avatar-skeleton')).toBeNull();
+    expect(host.querySelector('[data-conversation-id="thread"]')!.textContent).toContain(
+      'Conversation',
+    );
+    expect(host.querySelector('.thread-title')!.textContent).toContain('Conversation');
+  });
+
   it('reveals both inbox rails without activating them, then pins and archives on explicit taps', async () => {
     const { fixture, dm, host, toast } = setup();
     dm.currentUserId.set('swipe-test-account');

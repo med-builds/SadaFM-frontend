@@ -94,6 +94,13 @@
   font-size: 1rem;
   font-weight: 650;
 }
+.avatar-skeleton,
+.thread-avatar-skeleton {
+  flex: none;
+}
+.name-skeleton {
+  align-self: center;
+}
 .summary {
   display: grid;
   gap: var(--sp-xxs);

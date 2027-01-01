@@ -38,6 +38,7 @@ import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
 import { MessageComposer } from '../../../shared/ui/message-composer/message-composer';
 import { PageHeader } from '../../../shared/ui/page-header/page-header';
 import { SearchField } from '../../../shared/ui/search-field/search-field';
+import { SkeletonLoader } from '../../../shared/ui/skeleton-loader/skeleton-loader';
 import {
   SegmentedControl,
   type SegmentedOption,
@@ -117,6 +118,7 @@ const emojiLabels: Record<(typeof DM_REACTIONS)[number], string> = {
     RouterLink,
     SearchField,
     SegmentedControl,
+    SkeletonLoader,
     UserAvatar,
     MessageComposer,
     MatBottomSheetModule,
@@ -340,6 +342,7 @@ export class ChatsPage {
     },
     stream: ({ params }) => this.users.getBatch(params.ids),
   });
+  protected readonly profilesLoading = computed(() => this.profileBatch.isLoading());
   protected readonly profiles = computed(
     () =>
       new Map(
