@@ -112,7 +112,8 @@ export class RoomStageStore {
   private readonly audienceLoadingState = signal(false);
   private readonly stageReactionsState = signal<readonly StageReaction[]>([]);
   private readonly hostReconnectingState = signal(false);
-  private readonly idleWarningState = signal(false);
+  /** Minutes a Stay live tap grants while the idle warning shows; null when no warning, 0 when none is left. */
+  private readonly idleWarningState = signal<number | null>(null);
   private readonly moderatorIdsState = signal<ReadonlySet<string>>(new Set());
   private readonly hostMutedIdsState = signal<ReadonlySet<string>>(new Set());
   private readonly pendingInviteIdsState = signal<ReadonlySet<string>>(new Set());
@@ -324,7 +325,8 @@ export class RoomStageStore {
   readonly audienceLoading = this.audienceLoadingState.asReadonly();
   readonly stageReactions = this.stageReactionsState.asReadonly();
   readonly hostReconnecting = this.hostReconnectingState.asReadonly();
-  readonly idleWarning = this.idleWarningState.asReadonly();
+  readonly idleWarning = computed(() => this.idleWarningState() !== null);
+  readonly idleWarningExtensionMinutes = this.idleWarningState.asReadonly();
   readonly stageReaction = computed(() => this.stageReactionsState().at(-1) ?? null);
   readonly stageReactionKey = computed(() => this.stageReactionsState().at(-1)?.id ?? 0);
   readonly speakerReactions = computed<ReadonlyMap<string, string>>(() => {
@@ -1755,7 +1757,8 @@ export class RoomStageStore {
       }
       case 'ROOM_IDLE_WARNING':
         if (this.isHost()) {
-          this.idleWarningState.set(true);
+          // Older backends send no extension; treat that as the first 5-minute grant.
+          this.idleWarningState.set(event.idleExtensionMinutes ?? 5);
         }
         return;
       case 'ROOM_CLOSED_HOST_ABSENT':
@@ -1782,7 +1785,7 @@ export class RoomStageStore {
     this.clearReactionTimers();
     this.stageReactionsState.set([]);
     this.hostReconnectingState.set(false);
-    this.idleWarningState.set(false);
+    this.idleWarningState.set(null);
     this.moderatorIdsState.set(new Set());
     this.hostMutedIdsState.set(new Set());
     this.pendingInviteIdsState.set(new Set());
@@ -2130,7 +2133,7 @@ export class RoomStageStore {
   }
 
   dismissIdleWarning(): void {
-    this.idleWarningState.set(false);
+    this.idleWarningState.set(null);
   }
 
   private flashStageReaction(userId: string, emoji: string, reactorName: string): void {

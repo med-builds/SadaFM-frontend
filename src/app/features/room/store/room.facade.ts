@@ -230,6 +230,8 @@ export class RoomFacade {
   readonly stageReactionKey: Signal<number> = this.stageStore.stageReactionKey;
   readonly speakerReactions: Signal<ReadonlyMap<string, string>> = this.stageStore.speakerReactions;
   readonly idleWarning: Signal<boolean> = this.stageStore.idleWarning;
+  readonly idleWarningExtensionMinutes: Signal<number | null> =
+    this.stageStore.idleWarningExtensionMinutes;
   readonly hostReconnecting: Signal<boolean> = this.stageStore.hostReconnecting;
   readonly isStageFull: Signal<boolean> = this.stageStore.isStageFull;
   readonly canClaimStageSeat: Signal<boolean> = this.stageStore.canClaimStageSeat;

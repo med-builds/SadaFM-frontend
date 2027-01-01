@@ -552,6 +552,8 @@ export interface RoomRealtimeEvent {
   } | null;
   readonly commentId?: string | null;
   readonly engagement?: EngagementUpdate | null;
+  /** Solo minutes a Stay live tap grants on ROOM_IDLE_WARNING; 0 when no extension is left. */
+  readonly idleExtensionMinutes?: number | null;
 }
 
 export interface CommentTranslationDto {

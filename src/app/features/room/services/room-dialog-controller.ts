@@ -19,6 +19,22 @@ const STANDARD_DIALOG_CONFIG = {
   maxWidth: 'calc(100vw - 24px)',
 } as const;
 
+/** Idle-warning dialog copy for the extension a Stay live tap grants; 0 means the room is closing. */
+export function idleWarningDialogData(extensionMinutes: number): ConfirmActionDialogData {
+  if (extensionMinutes <= 0) {
+    return {
+      title: 'Room closing soon',
+      message: "You're alone in here, so this room will close in 60 seconds.",
+      confirmLabel: 'Got it',
+    };
+  }
+  return {
+    title: 'Still around?',
+    message: `You're alone in here. Tap Stay live within 60 seconds to keep it open for ${extensionMinutes} more minutes.`,
+    confirmLabel: 'Stay live',
+  };
+}
+
 @Injectable()
 export class RoomDialogController {
   private readonly facade = inject(RoomFacade);
@@ -58,22 +74,24 @@ export class RoomDialogController {
     effect(() => {
       if (!this.facade.idleWarning() || this.idleDialogOpen) return;
       const activeRoomId = roomId();
+      const extensionMinutes = this.facade.idleWarningExtensionMinutes() ?? 0;
       this.idleDialogOpen = true;
       const ref = this.dialog.open<ConfirmActionDialog, ConfirmActionDialogData, boolean>(
         ConfirmActionDialog,
         {
           width: '400px',
           maxWidth: 'calc(100vw - 24px)',
-          data: {
-            title: 'Still around?',
-            message: "You're alone in here. Tap Stay live within 60 seconds to keep it open.",
-            confirmLabel: 'Stay live',
-          },
+          data: idleWarningDialogData(extensionMinutes),
         },
       );
       ref.afterClosed().subscribe((confirmed) => {
         this.idleDialogOpen = false;
-        if (confirmed && !this.destroyRef.destroyed && roomId() === activeRoomId) {
+        if (
+          confirmed &&
+          extensionMinutes > 0 &&
+          !this.destroyRef.destroyed &&
+          roomId() === activeRoomId
+        ) {
           this.facade.stayLive(activeRoomId);
         }
       });
